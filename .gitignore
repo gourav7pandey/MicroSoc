@@ -1,0 +1,10 @@
+__pycache__/
+*.pyc
+.venv/
+venv/
+.env
+dataset/
+*.csv
+*.xlsx
+dataset_output.txt
+label_analysis.txt

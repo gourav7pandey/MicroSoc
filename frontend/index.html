@@ -1,0 +1,224 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>MicroSOC Dashboard</title>
+
+  <style>
+    body {
+      font-family: Arial, sans-serif;
+      background: #f3f6fa;
+      margin: 0;
+      padding: 30px;
+      color: #1f2937;
+    }
+
+    h1 { margin-bottom: 6px; }
+    h2 { margin-top: 30px; }
+    .subtitle { color: #64748b; }
+
+    button {
+      padding: 9px 13px;
+      border: 0;
+      border-radius: 6px;
+      background: #1d4ed8;
+      color: white;
+      cursor: pointer;
+    }
+
+    button:disabled {
+      background: #94a3b8;
+      cursor: not-allowed;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      background: white;
+      margin-top: 12px;
+    }
+
+    th, td {
+      padding: 12px;
+      border-bottom: 1px solid #e2e8f0;
+      text-align: left;
+    }
+
+    th { background: #e2e8f0; }
+
+    .attack { color: #b91c1c; font-weight: bold; }
+    .benign { color: #15803d; font-weight: bold; }
+
+    #status, #summary { margin: 12px 0; }
+    #summary { font-weight: bold; }
+    .note { color: #64748b; font-size: 14px; }
+  </style>
+</head>
+
+<body>
+  <h1>MicroSOC Dashboard</h1>
+  <div class="subtitle">
+    Agentic AI-Powered Security Operations Center — Demo
+  </div>
+
+  <button onclick="loadResults()">Load Test Predictions</button>
+  <div id="status">Click the button to load demo results.</div>
+  <div id="summary"></div>
+
+  <table>
+    <thead>
+      <tr>
+        <th>Record</th>
+        <th>Actual Label</th>
+        <th>Model Prediction</th>
+        <th>Result</th>
+        <th>Simulated Response</th>
+      </tr>
+    </thead>
+    <tbody id="results"></tbody>
+  </table>
+
+  <h2>Human Approval Audit Log</h2>
+  <p class="note">
+    Demo only: approval records a simulated response. No real network action is performed.
+  </p>
+
+  <table>
+    <thead>
+      <tr>
+        <th>Record</th>
+        <th>Prediction</th>
+        <th>Approval Status</th>
+        <th>Time</th>
+      </tr>
+    </thead>
+    <tbody id="audit-log"></tbody>
+  </table>
+
+  <script>
+    const auditLog = [];
+
+    async function loadResults() {
+      const status = document.getElementById("status");
+      const tableBody = document.getElementById("results");
+
+      status.textContent = "Loading predictions...";
+      tableBody.innerHTML = "";
+
+      try {
+        const response = await fetch("http://127.0.0.1:8000/demo-predict");
+
+        if (!response.ok) {
+          throw new Error("API returned status " + response.status);
+        }
+
+        const data = await response.json();
+
+        const total = data.results.length;
+        const actualAttacks = data.results.filter(
+          item => item.actual === "ATTACK"
+        ).length;
+
+        const detectedAttacks = data.results.filter(
+          item => item.actual === "ATTACK" &&
+                  item.prediction === "ATTACK"
+        ).length;
+
+        const missedAttacks = actualAttacks - detectedAttacks;
+
+        document.getElementById("summary").textContent =
+          `Total records: ${total} | Actual attacks: ${actualAttacks} | ` +
+          `Attacks detected: ${detectedAttacks} | Attacks missed: ${missedAttacks}`;
+
+        data.results.forEach(item => {
+          const correct = item.actual === item.prediction;
+          const row = document.createElement("tr");
+
+          const recordCell = document.createElement("td");
+          recordCell.textContent = item.record;
+
+          const actualCell = document.createElement("td");
+          actualCell.textContent = item.actual;
+
+          const predictionCell = document.createElement("td");
+          predictionCell.textContent = item.prediction;
+          predictionCell.className =
+            item.prediction === "ATTACK" ? "attack" : "benign";
+
+          const resultCell = document.createElement("td");
+          resultCell.textContent = correct ? "Match" : "Mismatch";
+
+          const responseCell = document.createElement("td");
+
+          if (item.prediction === "ATTACK") {
+            const approveButton = document.createElement("button");
+            approveButton.textContent = "Approve simulated response";
+
+            approveButton.onclick = () => {
+              approveButton.disabled = true;
+              approveButton.textContent = "Approved";
+
+              addAuditEntry(item.record, item.prediction);
+            };
+
+            responseCell.appendChild(approveButton);
+          } else {
+            responseCell.textContent = "No response suggested";
+          }
+
+          row.append(
+            recordCell,
+            actualCell,
+            predictionCell,
+            resultCell,
+            responseCell
+          );
+
+          tableBody.appendChild(row);
+        });
+
+        status.textContent = `Loaded ${total} test records.`;
+      } catch (error) {
+        status.textContent =
+          "Could not load results. Check that the backend is running. " +
+          error.message;
+      }
+    }
+
+    function addAuditEntry(record, prediction) {
+      const entry = {
+        record: record,
+        prediction: prediction,
+        status: "Simulated response approved",
+        time: new Date().toLocaleTimeString()
+      };
+
+      auditLog.push(entry);
+      renderAuditLog();
+    }
+
+    function renderAuditLog() {
+      const auditBody = document.getElementById("audit-log");
+      auditBody.innerHTML = "";
+
+      auditLog.forEach(entry => {
+        const row = document.createElement("tr");
+
+        [
+          entry.record,
+          entry.prediction,
+          entry.status,
+          entry.time
+        ].forEach(value => {
+          const cell = document.createElement("td");
+          cell.textContent = value;
+          row.appendChild(cell);
+        });
+
+        auditBody.appendChild(row);
+      });
+    }
+  </script>
+</body>
+</html>
